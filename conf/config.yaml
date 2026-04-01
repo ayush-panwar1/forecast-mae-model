@@ -5,7 +5,7 @@ defaults:
 
 seed: 2333
 monitor: val_loss
-save_top_k: 10
+save_top_k: 1
 
 data_root:
 checkpoint:
@@ -16,9 +16,10 @@ output: ${model.name}-${model.phase}
 num_workers: 8
 gpus: 1
 sync_bn: true
-batch_size: 32
-epochs: 60
+batch_size: 64
+epochs: 30
 warmup_epochs: 10
+accumulate_grad_batches: 4
 
 # optimizer
 lr: 0.001
@@ -26,9 +27,9 @@ weight_decay: 1e-4
 gradient_clip_val: 5
 gradient_clip_algorithm: norm
 
-limit_train_batches:
-limit_val_batches:
-limit_test_batches:
+limit_train_batches: 400
+limit_val_batches: 
+limit_test_batches: 
 log_model: all
 test: false
 

@@ -3,6 +3,21 @@ import torch.nn as nn
 import torch.nn.functional as F
 from natten import NeighborhoodAttention1D
 from timm.models.layers import DropPath
+from .ltc_solver import LTCRNN
+
+# This part uses all past timesteps of a single agent
+# to compute a single embedding representing the latest state
+# and then return the final state only
+
+
+# this version is more correct, as it it more similar to the paper.
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+
 
 
 class AgentEmbeddingLayer(nn.Module):
@@ -23,68 +38,115 @@ class AgentEmbeddingLayer(nn.Module):
         super().__init__()
 
         self.embed = ConvTokenizer(in_chans, embed_dim)
-        self.num_levels = len(depths)
-        self.num_features = [int(embed_dim * 2**i) for i in range(self.num_levels)]
+        # self.num_levels = len(depths)
+        # self.num_features = [int(embed_dim * 2**i) for i in range(self.num_levels)]
         self.out_indices = out_indices
 
         dpr = [x.item() for x in torch.linspace(0, drop_path_rate, sum(depths))]
-        self.levels = nn.ModuleList()
-        for i in range(self.num_levels):
-            level = NATBlock(
-                dim=int(embed_dim * 2**i),
-                depth=depths[i],
-                num_heads=num_heads[i],
-                kernel_size=kernel_size[i],
-                dilations=None,
-                mlp_ratio=mlp_ratio,
-                drop=drop_rate,
-                attn_drop=attn_drop_rate,
-                drop_path=dpr[sum(depths[:i]) : sum(depths[: i + 1])],
-                norm_layer=norm_layer,
-                downsample=(i < self.num_levels - 1),
-            )
-            self.levels.append(level)
+        # self.levels = nn.ModuleList()
+        # for i in range(self.num_levels):
+        #     level = NATBlock(
+        #         dim=int(embed_dim * 2**i),
+        #         depth=depths[i],
+        #         num_heads=num_heads[i],
+        #         kernel_size=kernel_size[i],
+        #         dilations=None,
+        #         mlp_ratio=mlp_ratio,
+        #         drop=drop_rate,
+        #         attn_drop=attn_drop_rate,
+        #         drop_path=dpr[sum(depths[:i]) : sum(depths[: i + 1])],
+        #         norm_layer=norm_layer,
+        #         downsample=(i < self.num_levels - 1),
+        #     )
+        #     self.levels.append(level)
 
-        for i_layer in self.out_indices:
-            layer = norm_layer(self.num_features[i_layer])
-            layer_name = f"norm{i_layer}"
-            self.add_module(layer_name, layer)
+        # for i_layer in self.out_indices:
+        #     layer = norm_layer(self.num_features[i_layer])
+        #     layer_name = f"norm{i_layer}"
+        #     self.add_module(layer_name, layer)
 
-        n = self.num_features[-1]
+        # n = self.num_features[-1]
         self.lateral_convs = nn.ModuleList()
-        for i_layer in self.out_indices:
-            self.lateral_convs.append(
-                nn.Conv1d(self.num_features[i_layer], n, 3, padding=1)
-            )
+        # for i_layer in self.out_indices:
+        #     self.lateral_convs.append(
+        #         nn.Conv1d(self.num_features[i_layer], n, 3, padding=1)
+        #     )
 
-        self.fpn_conv = nn.Conv1d(n, n, 3, padding=1)
+        # self.fpn_conv = nn.Conv1d(n, n, 3, padding=1)
+
+        # custom new implmentation:
+        self.ltc = LTCRNN(dim=128)
+        self.input_proj = nn.Sequential(
+            nn.LayerNorm(embed_dim),          # normalize input
+            nn.Linear(embed_dim, 128),
+            nn.GELU(),
+
+            nn.LayerNorm(128),
+            nn.Linear(128, 128),
+            nn.GELU(),
+
+            nn.LayerNorm(128),
+            nn.Linear(128, 128)               # final projection to LTC dim
+        )
+
+
+    # forward function without the fpn block
+    # fpn block has 135,680 parameters
+    # def forward(self, x):
+    #     """x: [B, C, T]"""
+
+    #     # Conv tokenizer
+    #     x = self.embed(x)   # [B, T, C]
+
+    #     # Pass through NAT levels
+    #     for idx, level in enumerate(self.levels):
+    #         x, xo = level(x)
+
+    #     # xo = last level output (deepest features)
+    #     # [B, T, C] → [B, T, C] (already correct format)
+    #     out = x
+
+    #     # LTC expects [B, T, D]
+    #     h = self.ltc(out)   # [B, D]
+
+        # return h
+
 
     def forward(self, x):
         """x: [B, C, T]"""
         x = self.embed(x)
 
-        out = []
-        for idx, level in enumerate(self.levels):
-            x, xo = level(x)
-            if idx in self.out_indices:
-                norm_layer = getattr(self, f"norm{idx}")
-                x_out = norm_layer(xo)
-                out.append(x_out.permute(0, 2, 1).contiguous())
 
-        laterals = [
-            lateral_conv(out[i]) for i, lateral_conv in enumerate(self.lateral_convs)
-        ]
-        for i in range(len(out) - 1, 0, -1):
-            laterals[i - 1] = laterals[i - 1] + F.interpolate(
-                laterals[i],
-                scale_factor=(laterals[i - 1].shape[-1] / laterals[i].shape[-1]),
-                mode="linear",
-                align_corners=False,
-            )
+        # out = []
+        # for idx, level in enumerate(self.levels):
+        #     x, xo = level(x)
+        #     if idx in self.out_indices:
+        #         norm_layer = getattr(self, f"norm{idx}")
+        #         x_out = norm_layer(xo)
+        #         out.append(x_out.permute(0, 2, 1).contiguous())
 
-        out = self.fpn_conv(laterals[0])
+        # laterals = [
+        #     lateral_conv(out[i]) for i, lateral_conv in enumerate(self.lateral_convs)
+        # ]
+        # for i in range(len(out) - 1, 0, -1):
+        #     laterals[i - 1] = laterals[i - 1] + F.interpolate(
+        #         laterals[i],
+        #         scale_factor=(laterals[i - 1].shape[-1] / laterals[i].shape[-1]),
+        #         mode="linear",
+        #         align_corners=False,
+        #     )
 
-        return out[:, :, -1]
+        # out = self.fpn_conv(laterals[0])
+        # [B, D, T] → [B, T, D]
+        # out = out.permute(0, 2, 1)
+
+        # apply LTC
+        x = self.input_proj(x)
+        h = self.ltc(x)   # [B, D]
+
+        return h
+
+        # return out[:, :, -1]
 
 
 class ConvTokenizer(nn.Module):
