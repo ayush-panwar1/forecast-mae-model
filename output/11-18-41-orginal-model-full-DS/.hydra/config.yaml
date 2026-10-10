@@ -1,0 +1,52 @@
+datamodule:
+  _target_: src.datamodule.av2_datamodule.Av2DataModule
+  data_root: ${data_root}
+  data_folder: forecast-mae
+  train_batch_size: ${batch_size}
+  val_batch_size: ${batch_size}
+  test_batch_size: ${batch_size}
+  shuffle: true
+  num_workers: ${num_workers}
+  pin_memory: true
+model:
+  name: forecast-mae
+  phase: forecast
+  target:
+    _target_: src.model.trainer_forecast.Trainer
+    dim: 128
+    historical_steps: 50
+    future_steps: 60
+    encoder_depth: 4
+    num_heads: 8
+    mlp_ratio: 4.0
+    qkv_bias: false
+    drop_path: 0.2
+    pretrained_weights: ${pretrained_weights}
+    lr: ${lr}
+    weight_decay: ${weight_decay}
+    epochs: ${epochs}
+    warmup_epochs: ${warmup_epochs}
+seed: 2333
+monitor: val_minFDE6
+save_top_k: 1
+data_root: /home/cse/Desktop/ayush/forecast-mae/data_root/
+checkpoint: null
+pretrained_weights: null
+output: ${model.name}-${model.phase}
+num_workers: 8
+gpus: 2
+sync_bn: true
+batch_size: 64
+epochs: 60
+warmup_epochs: 10
+accumulate_grad_batches: 4
+lr: 0.001
+weight_decay: 0.0001
+gradient_clip_val: 5
+gradient_clip_algorithm: norm
+limit_train_batches: null
+limit_val_batches: null
+limit_test_batches: null
+log_model: all
+test: false
+wandb: disable

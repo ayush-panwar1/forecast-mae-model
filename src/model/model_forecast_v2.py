@@ -8,7 +8,7 @@ from .layers.agent_embedding import AgentEmbeddingLayer
 from .layers.lane_embedding import LaneEmbeddingLayer
 from .layers.multimodal_decoder import MultimodalDecoder
 from .layers.transformer_blocks import Block
-from .layers.TrajectoryLTC import TrajectoryLTC
+# from .layers.TrajectoryLTC import TrajectoryLTC
 
 class ModelForecast(nn.Module):
     def __init__(
@@ -23,7 +23,7 @@ class ModelForecast(nn.Module):
     ) -> None:
         super().__init__()
         self.hist_embed = AgentEmbeddingLayer(
-            4, embed_dim // 4, drop_path_rate=drop_path
+            4, embed_dim // 4
         )
         self.lane_embed = LaneEmbeddingLayer(3, embed_dim)
         # positinal embedding has 17,152 parameters
@@ -55,7 +55,7 @@ class ModelForecast(nn.Module):
         # learnable RK2 step size (scalar)
         # self.alpha = nn.Parameter(torch.tensor(0.001))
 
-        self.traj_refiner = TrajectoryLTC(dim=2, hidden_dim=64, L=4)
+        # self.traj_refiner = TrajectoryLTC(dim=2, hidden_dim=64, L=4)
 
         self.actor_type_embed = nn.Parameter(torch.Tensor(4, embed_dim))
         self.lane_type_embed = nn.Parameter(torch.Tensor(1, 1, embed_dim))
@@ -193,17 +193,17 @@ class ModelForecast(nn.Module):
         y_hat, pi = self.decoder(x_agent)
 
         #  ltc after decoder:
-        B, K, T, _ = y_hat.shape
+        # B, K, T, _ = y_hat.shape
 
-        # flatten modes
-        y_hat_flat = y_hat.view(B * K, T, 2)
+        # # flatten modes
+        # y_hat_flat = y_hat.view(B * K, T, 2)
 
-        # refine
-        y_hat_refined = self.traj_refiner(y_hat_flat)
+        # # refine
+        # y_hat_refined = self.traj_refiner(y_hat_flat)
 
-        # reshape back
-        y_hat = y_hat_refined.view(B, K, T, 2)
-        # ###
+        # # reshape back
+        # y_hat = y_hat_refined.view(B, K, T, 2)
+        # # ###
 
         x_others = x_encoder[:, 1:N]
         y_hat_others = self.dense_predictor(x_others).view(B, -1, 60, 2)

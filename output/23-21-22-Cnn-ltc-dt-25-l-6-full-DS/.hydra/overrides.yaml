@@ -1,0 +1,5 @@
+- data_root=/home/cse/Desktop/ayush/forecast-mae/data_root/
+- model=model_forecast_v2
+- gpus=2
+- batch_size=64
+- monitor=val_minFDE6

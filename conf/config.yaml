@@ -17,7 +17,7 @@ num_workers: 8
 gpus: 1
 sync_bn: true
 batch_size: 64
-epochs: 30
+epochs: 60
 warmup_epochs: 10
 accumulate_grad_batches: 4
 
@@ -27,9 +27,10 @@ weight_decay: 1e-4
 gradient_clip_val: 5
 gradient_clip_algorithm: norm
 
-limit_train_batches: 400
-limit_val_batches: 
-limit_test_batches: 
+
+limit_train_batches:
+limit_val_batches:
+limit_test_batches:
 log_model: all
 test: false
 

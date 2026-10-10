@@ -1,0 +1,6 @@
+- data_root=/home/cse/Desktop/ayush/forecast-mae/data_root/
+- model=model_forecast_v2
+- gpus=2
+- batch_size=64
+- monitor=val_minFDE6
+- checkpoint="/home/cse/Desktop/ayush/forecast-mae/outputs/forecast-mae-v2-forecast/2026-04-17/23-38-01/forecast-mae-v2/checkpoints/epoch=20.ckpt"
